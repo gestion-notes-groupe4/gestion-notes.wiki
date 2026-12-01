@@ -8,4 +8,5 @@ Bienvenue sur le wiki officiel du projet **Gestion-notes 1.0** (outil en ligne d
 ## Sommaire du Wiki
 - [Installation](Installation)
 - [Conventions de l'équipe](Conventions-de-lequipe)
-- [Journal des incidents](Journal-des-incidents)- [Critique de l'automatisation IA](Critique-de-l'automatisation-IA) (bonus)
+- [Journal des incidents](Journal-des-incidents)
+- [Critique de l'automatisation IA](Critique-de-l'automatisation-IA) (bonus)
