@@ -139,6 +139,8 @@ Le service répond « OK » en texte brut à toute requête, même sans authenti
 
 **Leçon.** Un outil qui dépend d'un service externe doit pouvoir s'en passer : la pré-revue est en `continue-on-error` et ne bloque jamais une PR.
 
+---
+
 ## Incident 7 : coefficients négatifs acceptés (hotfix 1.2.1)
 
 **Constat.** Signalé par Guerar (#55, reprise dans #62) : dans la version publiée 1.2.0, `moyenne([10, 20], [-1, 2])` renvoie 30, une moyenne au-dessus de 20. Le problème avait été relevé dans la revue de la PR #28 et jamais traité.
