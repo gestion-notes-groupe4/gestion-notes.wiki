@@ -10,6 +10,8 @@ Ce journal consigne chaque incident rencontré pendant le projet : ce qu'on a co
 | 4 | 2 déc. 2026 | Conflit sémantique : PR #25 résolue proprement mais un test plantait | Moyenne | Commit de fusion 4c74603 |
 | 5 | 3 déc. 2026 | « Ajourné » affiché deux fois dans la version publiée 1.1.0 | Moyenne (version publiée) | **Hotfix v1.1.1**, issue #52, PR #53 |
 | 6 | 2-3 déc. 2026 | Le service GitHub Models ne répond plus : pré-revue IA impossible | Faible (outil) | Ollama exécuté dans le runner, PR #36 |
+| 7 | 3 déc. 2026 | Coefficients négatifs acceptés par moyenne() dans la version publiée 1.2.0 | Moyenne (version publiée) | **Hotfix v1.2.1**, issue #62, PR #63 |
+| 8 | 3 déc. 2026 | GitHub refuse le fichier agent-issues.yml (« workflow file issue ») | Faible (outil) | Commit ea5df1c, PR #49 |
 
 ---
 
@@ -136,6 +138,42 @@ Le service répond « OK » en texte brut à toute requête, même sans authenti
 **Correction.** Le modèle tourne désormais **dans le runner GitHub** grâce à Ollama (action réutilisable `.github/actions/ollama`, archive épinglée et vérifiée par SHA-256), avec le même modèle que sur nos postes. Plus de dépendance à un service externe, plus de clé d'API.
 
 **Leçon.** Un outil qui dépend d'un service externe doit pouvoir s'en passer : la pré-revue est en `continue-on-error` et ne bloque jamais une PR.
+
+## Incident 7 : coefficients négatifs acceptés (hotfix 1.2.1)
+
+**Constat.** Signalé par Guerar (#55, reprise dans #62) : dans la version publiée 1.2.0, `moyenne([10, 20], [-1, 2])` renvoie 30, une moyenne au-dessus de 20. Le problème avait été relevé dans la revue de la PR #28 et jamais traité.
+
+**Premier essai réel de l'agent d'issues.** À l'ouverture de #62, le workflow `agent-issues.yml` s'est déclenché :
+- analyse **juste** : étiquette `bug`, fichier `gestion_notes/notes.py`, piste « lever une ValueError si un coefficient est négatif » ;
+- correctif proposé par le modèle **refusé par les vérifications** : il supprimait les fonctions `admis` et `mention`. Aucune PR automatique n'a été ouverte.
+
+Remarque : un premier essai (#61) avait été ignoré, car les adhésions à l'organisation étaient privées ; GitHub ne présentait donc pas l'auteur comme membre. Rendre l'adhésion publique a réglé le problème.
+
+**Correction (procédure hotfix GitFlow).**
+
+```
+git switch -c hotfix/1.2.1 origin/main
+# 1. test qui reproduit le bug (il échoue sur 1.2.0)
+# 2. moyenne() lève ValueError si un coefficient est négatif
+# 3. version 1.2.1
+git push -u origin hotfix/1.2.1        # PR #63 vers main, relue
+git tag -a v1.2.1 -m "..." && git push origin v1.2.1
+# report de main dans develop (PR #65)
+```
+
+**Leçon.** Une remarque de revue non traitée finit en bug publié : il faut en faire une issue tout de suite. Et l'IA trie bien, mais c'est l'humain qui corrige.
+
+---
+
+## Incident 8 : GitHub refuse le fichier agent-issues.yml
+
+**Constat.** À chaque push sur la branche de la PR #49, GitHub créait une exécution en échec nommée d'après le fichier, avec le message « This run likely failed because of a workflow file issue ». Le workflow n'aurait donc jamais démarré.
+
+**Diagnostic.** Relecture du fichier avec un analyseur YAML : `${{ runner.temp }}` était utilisé dans le bloc `env:` d'un **job**. Le contexte `runner` n'existe qu'à l'intérieur des étapes.
+
+**Correction.** Commit `ea5df1c` : chaque job définit `SORTIE` dans une première étape (`echo "SORTIE=$RUNNER_TEMP/agent" >> "$GITHUB_ENV"`). Depuis, plus aucune exécution en échec de ce type.
+
+**Leçon.** Un workflow déclenché par une issue ne s'exécute que depuis `main` : ses erreurs n'apparaissent pas dans la CI d'une PR. Il faut lire l'onglet Actions, pas seulement les checks de la PR.
 
 ---
 
