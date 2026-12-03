@@ -12,6 +12,7 @@ Ce journal consigne chaque incident rencontré pendant le projet : ce qu'on a co
 | 6 | 2-3 déc. 2026 | Le service GitHub Models ne répond plus : pré-revue IA impossible | Faible (outil) | Ollama exécuté dans le runner, PR #36 |
 | 7 | 3 déc. 2026 | Coefficients négatifs acceptés par moyenne() dans la version publiée 1.2.0 | Moyenne (version publiée) | **Hotfix v1.2.1**, issue #62, PR #63 |
 | 8 | 3 déc. 2026 | GitHub refuse le fichier agent-issues.yml (« workflow file issue ») | Faible (outil) | Commit ea5df1c, PR #49 |
+| 9 | 3 déc. 2026 | Même bug corrigé deux fois en parallèle, deux releases « 1.2.1 » | Faible (organisation) | PR #64 fermée, release 1.2.2 (PR #68) |
 
 ---
 
@@ -176,6 +177,24 @@ git tag -a v1.2.1 -m "..." && git push origin v1.2.1
 **Correction.** Commit `ea5df1c` : chaque job définit `SORTIE` dans une première étape (`echo "SORTIE=$RUNNER_TEMP/agent" >> "$GITHUB_ENV"`). Depuis, plus aucune exécution en échec de ce type.
 
 **Leçon.** Un workflow déclenché par une issue ne s'exécute que depuis `main` : ses erreurs n'apparaissent pas dans la CI d'une PR. Il faut lire l'onglet Actions, pas seulement les checks de la PR.
+
+---
+
+## Incident 9 : le même bug corrigé deux fois en parallèle
+
+**Constat.** Pour les coefficients négatifs, deux membres ont travaillé en même temps sans se coordonner : un hotfix depuis `main` (PR #63, publié en v1.2.1) et une correction dans `develop` (PR #57), suivie d'une PR de release nommée elle aussi « 1.2.1 » (PR #64). Le numéro 1.2.1 étant déjà publié, cette seconde release était impossible.
+
+**Diagnostic.** Simulation de la fusion de `main` dans `develop` avant d'agir :
+
+```
+git switch --detach origin/develop
+git merge origin/main      # aucun conflit : les deux correctifs étaient identiques
+python -m pytest -q        # 211 tests réussis
+```
+
+**Correction.** Report du hotfix dans `develop` (PR #65), fermeture de la PR #64, et publication du vrai apport nouveau (alignement des verdicts, #58/#60) dans une release **1.2.2** (PR #68).
+
+**Leçon.** S'assigner une issue avant de commencer, et regarder les PR ouvertes ; un numéro de version publié ne se réutilise jamais.
 
 ---
 
