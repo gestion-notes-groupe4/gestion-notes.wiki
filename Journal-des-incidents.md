@@ -7,6 +7,9 @@ Ce journal consigne chaque incident rencontré pendant le projet : ce qu'on a co
 | 1 | 1er déc. 2026 | Régression : les ex aequo ne sont plus triés par ordre alphabétique | Moyenne (résultat faux, sans plantage) | PR #32, issue #2 |
 | 2 | 1er déc. 2026 | Conflit de fusion entre #28 (moyenne pondérée) et #30 (moyenne vide) | Faible | Rebase de `fix/1-moyenne-vide` |
 | 3 | 1er déc. 2026 | Issues restées ouvertes alors que leur PR était fusionnée | Faible | Fermeture manuelle |
+| 4 | 2 déc. 2026 | Conflit sémantique : PR #25 résolue proprement mais un test plantait | Moyenne | Commit de fusion 4c74603 |
+| 5 | 3 déc. 2026 | « Ajourné » affiché deux fois dans la version publiée 1.1.0 | Moyenne (version publiée) | **Hotfix v1.1.1**, issue #52, PR #53 |
+| 6 | 2-3 déc. 2026 | Le service GitHub Models ne répond plus : pré-revue IA impossible | Faible (outil) | Ollama exécuté dans le runner, PR #36 |
 
 ---
 
@@ -69,6 +72,70 @@ La branche est ensuite repoussée avec `--force-with-lease` (jamais `--force`, e
 **Correction.** Fermeture manuelle, avec un commentaire qui renvoie vers la PR. Pour les issues dont le travail part avec la release, la fermeture se fait au moment de la fusion dans `main`.
 
 **Leçon.** Avec GitFlow, le suivi des issues demande une vérification manuelle (et le tableau Projects doit refléter l'état réel).
+
+---
+
+## Incident 4 : conflit sémantique lors de la fusion de la PR #25
+
+**Constat.** La PR #25 (verdict Admis/Ajourné) était en conflit avec `develop` dans `gestion_notes/__main__.py` : develop avait ajouté entre-temps l'avertissement des étudiants sans note, l'option `--tri` et le bloc de statistiques.
+
+**Résolution.**
+
+```
+git switch feature/5-admis-ajourne
+git merge origin/develop          # conflit dans __main__.py
+# on garde les deux intentions : verdict ET statistiques/--tri
+python -m pytest -q               # 1 test échoue !
+```
+
+Le fichier résolu était correct, mais le test de la PR plantait : il découpait chaque ligne avec `ligne.split()[0]`, ce qui lève `IndexError` sur la ligne vide ajoutée avant les statistiques. Git ne signale pas ce genre de problème : c'est un **conflit sémantique**, détecté uniquement par les tests. Le test a été corrigé dans le commit de fusion (`4c74603`).
+
+**Leçon.** Après une résolution de conflit, toujours relancer les tests. Une résolution peut être propre et fausse.
+
+---
+
+## Incident 5 : « Ajourné » affiché deux fois (hotfix 1.1.1)
+
+**Constat.** Dans la version publiée 1.1.0, un étudiant sous 10 de moyenne voyait :
+
+```
+  6  Daouda         9.33  Ajourné  Ajourné
+```
+
+La mention vaut déjà « Ajourné » sous 10, et le verdict ajouté par #5 aussi. Aucun test ne vérifiait que les deux ne se répètent pas. Signalé dans l'issue #52.
+
+**Correction (procédure hotfix GitFlow).**
+
+```
+git switch -c hotfix/1.1.1 origin/main     # on part de la version publiée
+# 1. test qui reproduit le bug (il échoue sur 1.1.0)
+# 2. correction de l'affichage : « — » à la place de la mention si ajourné
+# 3. version 1.1.1 dans pyproject.toml et __init__.py
+git push -u origin hotfix/1.1.1            # PR #53 vers main, relue
+git tag -a v1.1.1 -m "..." && git push origin v1.1.1   # release automatique
+# report de main dans develop (PR #51)
+```
+
+La fonction `mention()` n'a pas été modifiée : l'export CSV/JSON l'utilise sans colonne de verdict. Résultat : `6  Daouda  9.33  —  Ajourné`.
+
+**Leçon.** Une fonctionnalité qui combine deux informations existantes demande un test sur leur combinaison. Le test ajouté protège désormais ce cas.
+
+---
+
+## Incident 6 : le service GitHub Models ne répond plus
+
+**Constat.** Le workflow de pré-revue IA (PR #36) échouait : `Chat completion response was a string and not valid JSON`. Diagnostic par appels directs :
+
+```
+curl -s https://models.github.ai/inference/chat/completions -d '{}'   # répond « OK »
+curl -s https://models.github.ai/catalog/models                      # répond « OK »
+```
+
+Le service répond « OK » en texte brut à toute requête, même sans authentification : le problème ne venait ni du code ni de l'organisation.
+
+**Correction.** Le modèle tourne désormais **dans le runner GitHub** grâce à Ollama (action réutilisable `.github/actions/ollama`, archive épinglée et vérifiée par SHA-256), avec le même modèle que sur nos postes. Plus de dépendance à un service externe, plus de clé d'API.
+
+**Leçon.** Un outil qui dépend d'un service externe doit pouvoir s'en passer : la pré-revue est en `continue-on-error` et ne bloque jamais une PR.
 
 ---
 
